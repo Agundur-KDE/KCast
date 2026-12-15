@@ -1,5 +1,5 @@
 Name:           lcast
-Version:        0.1.0~alpha2
+Version:        0.1.0~alpha3
 Release:        0
 Summary:        Standalone Linux app for casting media to a Chromecast
 License:        GPL-3.0-or-later
@@ -52,5 +52,8 @@ desktop-file-validate "%{buildroot}%{_datadir}/applications/de.agundur.lcast.des
 %{_datadir}/icons/hicolor/128x128/apps/de.agundur.lcast.png
 
 %changelog
+* Tue Dec 15 2026 Alec <info@agundur.de> - 0.1.0~alpha3-0
+- Build release RPMs for Slowroll and Leap 16.0 and 16.1.
+
 * Tue Dec 15 2026 Alec <info@agundur.de> - 0.1.0~alpha2-0
 - Require the package that owns the shared hicolor icon directories.

@@ -31,6 +31,13 @@ user's permissions and does not change firewall settings.
 
 Tags such as `lcast-v0.1.0-alpha1` trigger the LCast release workflow. The
 workflow submits the tagged sources to [OBS](https://build.opensuse.org/package/show/home:Agundur/lcast)
-and attaches the verified openSUSE Tumbleweed x86_64 RPM to the matching
-GitHub release. Alpha, beta and release candidate tags produce GitHub
+and attaches the verified RPMs to the matching GitHub release. Choose a package
+by its distribution and architecture suffix:
+
+- `tumbleweed.x86_64` or `slowroll.x86_64`
+- `leap-16.0.x86_64` or `leap-16.0.aarch64`
+- `leap-16.1.x86_64` or `leap-16.1.aarch64`
+
+The [Agundur OBS repositories](https://build.opensuse.org/package/show/home:Agundur/lcast)
+also supply `catt`. Alpha, beta and release candidate tags produce GitHub
 pre-releases.
