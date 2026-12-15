@@ -117,8 +117,11 @@ jobs:
             if [[ "$dirty" != true ]]; then
               case "$code" in
                 failed|broken|unresolvable|disabled|excluded)
-                  echo "OBS could not build LCast ($code)."
-                  exit 1
+                  # OBS can briefly report the preceding build after a source upload.
+                  if (( attempt >= 3 )); then
+                    echo "OBS could not build LCast ($code)."
+                    exit 1
+                  fi
                   ;;
                 succeeded)
                   osc getbinaries "$OBS_PROJECT" lcast "$OBS_REPOSITORY" "$OBS_ARCH" -d rpms

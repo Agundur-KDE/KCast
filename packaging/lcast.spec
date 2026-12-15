@@ -1,5 +1,5 @@
 Name:           lcast
-Version:        0.1.0~alpha1
+Version:        0.1.0~alpha2
 Release:        0
 Summary:        Standalone Linux app for casting media to a Chromecast
 License:        GPL-3.0-or-later
@@ -10,11 +10,13 @@ BuildRequires:  cmake >= 3.21
 BuildRequires:  gcc-c++
 BuildRequires:  make
 BuildRequires:  desktop-file-utils
+BuildRequires:  hicolor-icon-theme
 BuildRequires:  cmake(Qt6Network) >= 6.5
 BuildRequires:  cmake(Qt6Quick) >= 6.5
 BuildRequires:  cmake(Qt6QuickControls2) >= 6.5
 
 Requires:       catt
+Requires:       hicolor-icon-theme
 Requires:       qt6-declarative-imports >= 6.5
 Recommends:     qt6-wayland
 
@@ -48,3 +50,7 @@ desktop-file-validate "%{buildroot}%{_datadir}/applications/de.agundur.lcast.des
 %{_bindir}/lcast
 %{_datadir}/applications/de.agundur.lcast.desktop
 %{_datadir}/icons/hicolor/128x128/apps/de.agundur.lcast.png
+
+%changelog
+* Tue Dec 15 2026 Alec <info@agundur.de> - 0.1.0~alpha2-0
+- Require the package that owns the shared hicolor icon directories.
