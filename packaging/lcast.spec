@@ -1,0 +1,50 @@
+Name:           lcast
+Version:        0.1.0~alpha1
+Release:        0
+Summary:        Standalone Linux app for casting media to a Chromecast
+License:        GPL-3.0-or-later
+URL:            https://github.com/Agundur-KDE/KCast/tree/LCast
+Source0:        %{name}-%{version}.tar.gz
+
+BuildRequires:  cmake >= 3.21
+BuildRequires:  gcc-c++
+BuildRequires:  make
+BuildRequires:  desktop-file-utils
+BuildRequires:  cmake(Qt6Network) >= 6.5
+BuildRequires:  cmake(Qt6Quick) >= 6.5
+BuildRequires:  cmake(Qt6QuickControls2) >= 6.5
+
+Requires:       catt
+Requires:       qt6-declarative-imports >= 6.5
+Recommends:     qt6-wayland
+
+%description
+LCast sends local files, playlists and media links to Chromecast receivers.
+The standalone Qt Quick interface includes a playback queue, device discovery
+and a connection check.
+
+%prep
+%autosetup
+
+%build
+export CXXFLAGS="%{optflags}"
+cmake -S lcast -B build \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_SKIP_INSTALL_RPATH=ON \
+    -DCMAKE_INSTALL_PREFIX=%{_prefix} \
+    -DCMAKE_INSTALL_BINDIR=%{_bindir} \
+    -DCMAKE_INSTALL_DATADIR=%{_datadir}
+cmake --build build --parallel %{?_smp_build_ncpus}
+
+%install
+DESTDIR="%{buildroot}" cmake --install build
+
+%check
+desktop-file-validate "%{buildroot}%{_datadir}/applications/de.agundur.lcast.desktop"
+
+%files
+%license LICENSE
+%doc lcast/README.md
+%{_bindir}/lcast
+%{_datadir}/applications/de.agundur.lcast.desktop
+%{_datadir}/icons/hicolor/128x128/apps/de.agundur.lcast.png

@@ -39,6 +39,13 @@ If KCast is useful to you, [support continued KDE/Linux development through GitH
 
 **Related article:** [Sunshine/Moonlight on Linux — Stream Your KDE Desktop to a TV with Low Latency](https://www.agundur.de/projects/sunshine-moonlight-linux-kde-desktop-streaming.html)
 
+## LCast desktop app preview
+
+[LCast](lcast/README.md) is a standalone Qt app for casting media to a
+Chromecast on Linux. Drop in a folder, open an M3U playlist, or paste a video
+link. Pick your Chromecast and control playback from one window. The preview
+includes build instructions for trying LCast outside Plasma.
+
 ## Sharing your whole desktop?
 
 KCast casts video files and YouTube URLs — for the whole **desktop**, there's [Moonbeam](https://github.com/Agundur-KDE/Moonbeam), our companion app for exactly that: share your whole KDE Plasma desktop wirelessly with any Moonlight device, one click and a PIN.
