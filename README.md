@@ -48,6 +48,8 @@ Pick your Chromecast and control playback from one window.
 [openSUSE RPMs on OBS](https://build.opensuse.org/package/show/home:Agundur/lcast)
 are available for Tumbleweed and Slowroll on x86_64, and for Leap 16.0 and
 16.1 on x86_64 and ARM64.
+[Debian 13 (amd64) installation](https://github.com/Agundur-KDE/KCast/tree/LCast/lcast#debian-13-trixie)
+uses the `.deb` from GitHub Releases and `catt` installed through `pipx`.
 [LCast source and build instructions](https://github.com/Agundur-KDE/KCast/tree/LCast/lcast)
 
 ## Sharing your whole desktop?
