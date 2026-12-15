@@ -45,8 +45,10 @@ LCast is a standalone Qt app for casting files, playlists and media links to a
 Chromecast on Linux. Drop in a folder, open an M3U playlist, or paste a link.
 Pick your Chromecast and control playback from one window.
 
+[openSUSE RPMs on OBS](https://build.opensuse.org/package/show/home:Agundur/lcast)
+are available for Tumbleweed and Slowroll on x86_64, and for Leap 16.0 and
+16.1 on x86_64 and ARM64.
 [LCast source and build instructions](https://github.com/Agundur-KDE/KCast/tree/LCast/lcast)
-· [openSUSE Tumbleweed x86_64 package on OBS](https://build.opensuse.org/package/show/home:Agundur/lcast)
 
 ## Sharing your whole desktop?
 
