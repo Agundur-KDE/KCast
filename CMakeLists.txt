@@ -40,4 +40,9 @@ ki18n_install(translate
 install(FILES package/metadata.json DESTINATION ${KDE_INSTALL_DATADIR}/plasma/plasmoids/de.agundur.kcast)
 install(DIRECTORY package/contents/ DESTINATION ${KDE_INSTALL_DATADIR}/plasma/plasmoids/de.agundur.kcast/contents)
 
+option(BUILD_LCAST "Build the standalone Qt casting app" OFF)
+if(BUILD_LCAST)
+    add_subdirectory(lcast)
+endif()
+
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

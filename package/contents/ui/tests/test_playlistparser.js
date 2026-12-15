@@ -50,6 +50,7 @@ assert.strictEqual(parseM3U(null).kind, "empty");
 // Helpers
 assert.strictEqual(formatDuration(65), "1:05");
 assert.strictEqual(baseName("https://x.com/path/My%20Song.mp3?x=1"), "My Song.mp3");
+assert.strictEqual(parseM3U("Mix 100%.mp3").entries[0].title, "Mix 100%.mp3");
 
 // Signed remote master/variant manifests stay a single stream. In particular,
 // they must never be sent to the local-file playlist reader after a URL drop.

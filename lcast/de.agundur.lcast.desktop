@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LCast
+Comment=Send media to a Chromecast
+Exec=lcast
+Icon=de.agundur.lcast
+Categories=AudioVideo;Player;
+Terminal=false

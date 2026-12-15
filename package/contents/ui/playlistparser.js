@@ -13,7 +13,12 @@ function formatDuration(totalSeconds) {
 function baseName(url) {
     var withoutQuery = url.split("?")[0];
     var parts = withoutQuery.split("/");
-    return decodeURIComponent(parts[parts.length - 1] || url);
+    var name = parts[parts.length - 1] || url;
+    try {
+        return decodeURIComponent(name);
+    } catch (e) {
+        return name;
+    }
 }
 
 // Inspect only the address, without fetching it or rewriting signed query
