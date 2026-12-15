@@ -1,4 +1,4 @@
-name: LCast RPM release
+name: LCast package release
 
 on:
   push:
@@ -6,23 +6,22 @@ on:
       - 'lcast-v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: lcast-obs-release
+  group: lcast-release
   cancel-in-progress: false
 
 jobs:
-  openSUSE:
+  version:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs:
+      package: ${{ steps.version.outputs.package }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     env:
-      OBS_PROJECT: home:Agundur
       RELEASE_TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Validate tag and archive the release sources
+      - name: Validate the release tag
         id: version
         run: |
           set -euo pipefail
@@ -35,14 +34,29 @@ jobs:
           if [[ -n "$prerelease" ]]; then
             version+="~$prerelease"
           fi
-          mkdir sources
-          git archive --format=tar.gz --prefix="lcast-$version/" \
-            --output="sources/lcast-$version.tar.gz" HEAD
-          sed -E "s/^Version:.*/Version:        $version/" packaging/lcast.spec > sources/lcast.spec
           {
-            echo "rpm=$version"
+            echo "package=$version"
             echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
+
+  openSUSE:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OBS_PROJECT: home:Agundur
+      RELEASE_TAG: ${{ github.ref_name }}
+      RPM_VERSION: ${{ needs.version.outputs.package }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Archive the release sources
+        run: |
+          set -euo pipefail
+          mkdir sources
+          git archive --format=tar.gz --prefix="lcast-$RPM_VERSION/" \
+            --output="sources/lcast-$RPM_VERSION.tar.gz" HEAD
+          sed -E "s/^Version:.*/Version:        $RPM_VERSION/" packaging/lcast.spec > sources/lcast.spec
 
       - name: Install release tools and configure OBS credentials
         env:
@@ -66,8 +80,6 @@ jobs:
 
       - name: Submit tagged sources to OBS
         id: obs
-        env:
-          RPM_VERSION: ${{ steps.version.outputs.rpm }}
         run: |
           set -euo pipefail
           osc checkout "$OBS_PROJECT" lcast -o obs-package
@@ -101,7 +113,6 @@ jobs:
 
       - name: Wait for OBS and verify each openSUSE RPM
         env:
-          RPM_VERSION: ${{ steps.version.outputs.rpm }}
           SOURCE_MD5: ${{ steps.obs.outputs.source_md5 }}
         run: |
           set -euo pipefail
@@ -162,18 +173,90 @@ jobs:
           printf 'Timed out waiting for OBS source %s on: %s\n' "$SOURCE_MD5" "${remaining[*]}"
           exit 1
 
-      - name: Publish the openSUSE RPMs on GitHub
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lcast-openSUSE
+          path: rpms/lcast-*.rpm
+          if-no-files-found: error
+
+  debian:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEB_VERSION: ${{ needs.version.outputs.package }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build lcast.deb on Debian 13
+        run: |
+          set -euo pipefail
+          mkdir debs
+          docker run --rm -i -v "$PWD:/src:ro" -v "$PWD/debs:/out" -e DEB_VERSION debian:trixie bash -se <<'CONTAINER'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential debhelper devscripts \
+            cmake ninja-build qt6-base-dev qt6-declarative-dev
+          bash /src/packaging/lcast-deb/build.sh "$DEB_VERSION" /out
+          CONTAINER
+
+      - name: Install and launch the Debian package in a clean container
+        run: |
+          set -euo pipefail
+          docker run --rm -i -v "$PWD/debs:/packages:ro" debian:trixie bash -se <<'CONTAINER'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends /packages/lcast_*_amd64.deb
+          useradd --create-home tester
+          install -d -o tester -g tester /home/tester/.local/bin
+          cat > /home/tester/.local/bin/catt <<'BACKEND'
+          #!/bin/sh
+          [ "$1" = scan ] && [ "$2" = -j ] || exit 1
+          touch "$HOME/catt-was-started"
+          printf '{}\n'
+          BACKEND
+          chmod +x /home/tester/.local/bin/catt
+          result=0
+          timeout 8s runuser -u tester -- env PATH=/usr/bin:/bin LANG=C.UTF-8 \
+            QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
+            lcast || result=$?
+          test "$result" = 124
+          test -f /home/tester/catt-was-started
+          CONTAINER
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lcast-debian
+          path: debs/lcast_*_amd64.deb
+          if-no-files-found: error
+
+  publish:
+    needs: [version, openSUSE, debian]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lcast-*
+          path: packages
+          merge-multiple: true
+
+      - name: Publish the openSUSE and Debian packages on GitHub
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           set -euo pipefail
           shopt -s nullglob
-          packages=(rpms/lcast-*.rpm)
-          if (( ${#packages[@]} == 0 )); then
-            echo "No verified LCast RPMs to publish."
+          rpms=(packages/lcast-*.rpm)
+          debs=(packages/lcast_*_amd64.deb)
+          if (( ${#rpms[@]} == 0 || ${#debs[@]} != 1 )); then
+            echo "Expected verified RPMs and one Debian package."
             exit 1
           fi
+          packages=("${rpms[@]}" "${debs[@]}")
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${packages[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
@@ -190,6 +273,8 @@ jobs:
           - **Leap 16.0** and **Leap 16.1** on x86_64 or aarch64 (ARM64)
 
           The RPMs use the `catt` dependency from the [Agundur OBS repositories](https://build.opensuse.org/package/show/home:Agundur/lcast).
+
+          On **Debian 13 (Trixie), amd64**, install `catt` as your normal user with `pipx install catt` and install the attached `.deb` with apt. See the [Debian installation steps](https://github.com/Agundur-KDE/KCast/tree/LCast/lcast#debian-13-trixie).
           EOF
             gh release create "$RELEASE_TAG" "${packages[@]}" --repo "$GITHUB_REPOSITORY" "${args[@]}" \
               --notes-file release-notes.md

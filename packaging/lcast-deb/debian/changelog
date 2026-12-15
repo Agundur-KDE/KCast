@@ -1,0 +1,5 @@
+lcast (0.1.0~alpha4-1) trixie; urgency=medium
+
+  * Build the standalone Qt app for Debian 13.
+
+ -- Agundur <info@agundur.de>  Tue, 15 Dec 2026 11:45:00 +0100

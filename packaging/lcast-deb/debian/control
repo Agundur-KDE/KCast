@@ -1,0 +1,21 @@
+Source: lcast
+Section: video
+Priority: optional
+Maintainer: Agundur <info@agundur.de>
+Build-Depends: debhelper-compat (= 13), cmake (>= 3.21), ninja-build,
+ qt6-base-dev (>= 6.5), qt6-declarative-dev (>= 6.5)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/Agundur-KDE/KCast/tree/LCast/lcast
+
+Package: lcast
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, hicolor-icon-theme,
+ qml6-module-qtqml, qml6-module-qtqml-workerscript, qml6-module-qtquick,
+ qml6-module-qtquick-controls, qml6-module-qtquick-dialogs,
+ qml6-module-qtquick-layouts
+Recommends: pipx, qt6-wayland
+Description: Standalone Linux app for casting media to a Chromecast
+ LCast sends local files, playlists and media links to Chromecast receivers.
+ The Qt Quick interface includes a playback queue, device discovery and a
+ connection check. Casting uses the catt command, available through pipx.

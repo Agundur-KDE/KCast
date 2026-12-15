@@ -10,6 +10,19 @@
 #include <utility>
 
 namespace {
+QString cattExecutable()
+{
+    const auto program = QStringLiteral("catt");
+    const auto onPath = QStandardPaths::findExecutable(program);
+    if (!onPath.isEmpty())
+        return onPath;
+
+    // A desktop launcher may not inherit the PATH set by pipx in shell startup files.
+    const auto userBin = QDir::home().filePath(QStringLiteral(".local/bin"));
+    const auto pipxBin = qEnvironmentVariable("PIPX_BIN_DIR", userBin);
+    return QStandardPaths::findExecutable(program, {QDir::isAbsolutePath(pipxBin) ? pipxBin : userBin});
+}
+
 QString localPath(const QString &source)
 {
     const QUrl url(source);
@@ -75,7 +88,7 @@ void CastController::run(const QStringList &args, Completion done)
         process->deleteLater();
     });
     timeout->start(12000);
-    process->start(QStringLiteral("catt"), args);
+    process->start(cattExecutable(), args);
 }
 
 QString CastController::receiver() const
@@ -100,8 +113,8 @@ void CastController::scan(bool diagnose)
     if (m_scanning || busy())
         return;
     m_diagnostic.clear();
-    if (QStandardPaths::findExecutable(QStringLiteral("catt")).isEmpty()) {
-        m_discovery = tr("catt is missing. Install the catt package and scan again.");
+    if (cattExecutable().isEmpty()) {
+        m_discovery = tr("catt is missing. Install catt, then scan again.");
         m_diagnostic = m_discovery;
         emit discoveryChanged();
         return;
@@ -247,7 +260,7 @@ void CastController::startCast(const QString &target, const QString &source)
     // The local HTTP server stays open. Poll receiver status while catt runs.
     m_busy = false;
     m_startTimer.start();
-    process->start(QStringLiteral("catt"), {QStringLiteral("-d"), target, QStringLiteral("cast"), QStringLiteral("--"), source});
+    process->start(cattExecutable(), {QStringLiteral("-d"), target, QStringLiteral("cast"), QStringLiteral("--"), source});
     emit playbackChanged();
     poll();
 }
