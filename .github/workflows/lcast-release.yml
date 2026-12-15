@@ -1,0 +1,159 @@
+name: LCast RPM release
+
+on:
+  push:
+    tags:
+      - 'lcast-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lcast-obs-release
+  cancel-in-progress: false
+
+jobs:
+  tumbleweed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OBS_PROJECT: home:Agundur
+      OBS_REPOSITORY: openSUSE_Tumbleweed
+      OBS_ARCH: x86_64
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate tag and archive the release sources
+        id: version
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^lcast-v([0-9]+\.[0-9]+\.[0-9]+)(-((alpha|beta|rc)[0-9]+))?$ ]]; then
+            echo "Expected a tag like lcast-v1.2.3 or lcast-v1.2.3-alpha1."
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          prerelease="${BASH_REMATCH[3]}"
+          if [[ -n "$prerelease" ]]; then
+            version+="~$prerelease"
+          fi
+          mkdir sources
+          git archive --format=tar.gz --prefix="lcast-$version/" \
+            --output="sources/lcast-$version.tar.gz" HEAD
+          sed -E "s/^Version:.*/Version:        $version/" packaging/lcast.spec > sources/lcast.spec
+          {
+            echo "rpm=$version"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install release tools and configure OBS credentials
+        env:
+          OBS_USER: ${{ secrets.OBS_USER }}
+          OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osc rpm xmlstarlet
+          umask 077
+          mkdir -p ~/.config/osc
+          cat > ~/.config/osc/oscrc <<EOF
+          [general]
+          apiurl = https://api.opensuse.org
+
+          [https://api.opensuse.org]
+          user = $OBS_USER
+          pass = $OBS_PASSWORD
+          credentials_mgr_class = osc.credentials.PlaintextConfigFileCredentialsManager
+          EOF
+
+      - name: Submit tagged sources to OBS
+        id: obs
+        env:
+          RPM_VERSION: ${{ steps.version.outputs.rpm }}
+        run: |
+          set -euo pipefail
+          osc checkout "$OBS_PROJECT" lcast -o obs-package
+          cd obs-package
+          if [[ -f lcast.spec ]]; then
+            current=$(awk '$1 == "Version:" { print $2 }' lcast.spec)
+            if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+(~(alpha|beta|rc)[0-9]+)?$ ]]; then
+              echo "The existing OBS version has an unexpected format."
+              exit 1
+            fi
+            ordering=$(rpm --eval "%{lua:print(rpm.vercmp('$current', '$RPM_VERSION'))}")
+            if [[ "$ordering" == 1 ]]; then
+              echo "OBS already has a newer LCast version ($current)."
+              exit 1
+            fi
+          fi
+          shopt -s nullglob
+          for old_archive in lcast-*.tar.gz; do
+            if [[ "$old_archive" != "lcast-$RPM_VERSION.tar.gz" ]]; then
+              osc rm "$old_archive"
+            fi
+          done
+          cp ../sources/lcast.spec "../sources/lcast-$RPM_VERSION.tar.gz" .
+          osc addremove
+          if [[ -n "$(osc status)" ]]; then
+            osc commit -m "Release $RELEASE_TAG"
+          fi
+          source_md5=$(osc api "/source/$OBS_PROJECT/lcast" | xmlstarlet sel -t -v '/directory/@srcmd5')
+          [[ "$source_md5" =~ ^[0-9a-f]{32}$ ]]
+          echo "source_md5=$source_md5" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for OBS and verify the resulting RPM
+        id: rpm
+        env:
+          RPM_VERSION: ${{ steps.version.outputs.rpm }}
+          SOURCE_MD5: ${{ steps.obs.outputs.source_md5 }}
+        run: |
+          set -euo pipefail
+          mkdir rpms
+          for ((attempt=1; attempt<=66; attempt++)); do
+            results=$(osc results "$OBS_PROJECT" lcast -r "$OBS_REPOSITORY" -a "$OBS_ARCH" --xml)
+            echo "$results"
+            code=$(xmlstarlet sel -t -v '/resultlist/result/status/@code' <<< "$results" || true)
+            dirty=$(xmlstarlet sel -t -v '/resultlist/result/@dirty' <<< "$results" || true)
+            if [[ "$dirty" != true ]]; then
+              case "$code" in
+                failed|broken|unresolvable|disabled|excluded)
+                  echo "OBS could not build LCast ($code)."
+                  exit 1
+                  ;;
+                succeeded)
+                  osc getbinaries "$OBS_PROJECT" lcast "$OBS_REPOSITORY" "$OBS_ARCH" -d rpms
+                  shopt -s nullglob
+                  for package in rpms/lcast-"$RPM_VERSION"-*."$OBS_ARCH".rpm; do
+                    info=$(rpm -qp --qf '%{NAME} %{VERSION} %{ARCH} %{DISTURL}' "$package")
+                    expected="lcast $RPM_VERSION $OBS_ARCH obs://build.opensuse.org/$OBS_PROJECT/$OBS_REPOSITORY/$SOURCE_MD5-lcast"
+                    if [[ "$info" == "$expected" ]]; then
+                      echo "file=$package" >> "$GITHUB_OUTPUT"
+                      exit 0
+                    fi
+                    echo "OBS returned an RPM from a different source revision: $info"
+                  done
+                  ;;
+              esac
+            fi
+            sleep 25
+          done
+          echo "Timed out waiting for the LCast RPM from OBS source $SOURCE_MD5."
+          exit 1
+
+      - name: Publish the Tumbleweed RPM on GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RPM_FILE: ${{ steps.rpm.outputs.file }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$RPM_FILE" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            args=(--verify-tag --latest=false --title "LCast ${RELEASE_TAG#lcast-v}")
+            if [[ -n "$PRERELEASE" ]]; then
+              args+=(--prerelease)
+            fi
+            gh release create "$RELEASE_TAG" "$RPM_FILE" --repo "$GITHUB_REPOSITORY" "${args[@]}" \
+              --notes 'Standalone Qt app for casting files, playlists and links to a Chromecast. The attached RPM targets openSUSE Tumbleweed x86_64 and uses catt from the [Agundur OBS repository](https://build.opensuse.org/package/show/home:Agundur/lcast).'
+          fi
