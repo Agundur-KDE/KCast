@@ -4,10 +4,14 @@ Release:        1%{?dist}
 URL:            https://github.com/Agundur-KDE/KCast
 Summary:        Cast media to Chromecast from KDE Plasma (pure QML plasmoid)
 License:        GPL-3.0-or-later
-Source0: _service
+Source0:        _service
+BuildArch:      noarch
 
 BuildRequires:  cmake
 BuildRequires:  extra-cmake-modules
+BuildRequires:  fdupes
+BuildRequires:  gettext
+BuildRequires:  nodejs
 BuildRequires:  qt6-base-devel
 BuildRequires:  kf6-ki18n-devel
 
@@ -19,8 +23,7 @@ KCast is a KDE Plasma 6 applet (plasmoid), pure QML, that casts local/remote
 media to Google Chromecast devices using the `catt` CLI.
 
 %prep
-
-rm -rf ./*
+%setup -q -c -T
 
 shopt -s nullglob
 picked=""
@@ -54,14 +57,19 @@ fi
 
 %install
 %cmake_install
-%files
+%find_lang plasma_applet_de.agundur.kcast
+%fdupes %{buildroot}%{_datadir}/plasma/plasmoids/de.agundur.kcast/contents/icons
+
+%check
+node package/contents/ui/tests/test_playlistparser.js
+
+%files -f plasma_applet_de.agundur.kcast.lang
 %license LICENSE
 %doc README.md
 %{_datadir}/plasma/plasmoids/de.agundur.kcast/
 %dir %{_datadir}/kio
 %dir %{_datadir}/kio/servicemenus
 %{_datadir}/kio/servicemenus/kcast_stream.desktop
-%{_datadir}/locale/*/LC_MESSAGES/plasma_applet_*.agundur.kcast.mo
 
 %changelog
 * Mon Oct 12 2026 Alec <info@agundur.de> - 0.5.0-1
@@ -87,7 +95,7 @@ fi
   drag-and-drop of multiple files).
 - Added a seek bar (-10s/+10s buttons, draggable position slider), backed
   by polling `catt info -j` for position/duration.
-- %files: dropped the now-nonexistent %{_qt6_qmldir}/de/agundur/kcast/
+- %%files: dropped the now-nonexistent %%{_qt6_qmldir}/de/agundur/kcast/
   plugin install path.
 
 * Fri Jul 10 2026 Alec <info@agundur.de> - 0.2.14-1
@@ -110,20 +118,20 @@ fi
   and switched to the qt6 qmldir macro (was a hardcoded libdir path).
 
 * Thu Jul 09 2026 Alec <info@agundur.de> - 0.2.11-1
-- Fixed %changelog itself: the v0.2.9 entry had a line starting with
-  "%prep" (mid-sentence, after indentation) — rpm's section-boundary
-  scanner mistook it for an actual %prep section marker even inside
-  %changelog body text, and everything from there through the next few
-  entries got swallowed into %files as bogus "file" tokens ("File must
+- Fixed %%changelog itself: the v0.2.9 entry had a line starting with
+  "%%prep" (mid-sentence, after indentation) — rpm's section-boundary
+  scanner mistook it for an actual %%prep section marker even inside
+  %%changelog body text, and everything from there through the next few
+  entries got swallowed into %%files as bogus "file" tokens ("File must
   begin with '/'" for every word). Reworded. Verified this time with
   `rpmspec --parse` locally before pushing, not just eyeballing it.
 
 * Thu Jul 09 2026 Alec <info@agundur.de> - 0.2.10-1
-- Fixed %build: openSUSE's %cmake macro already does mkdir+cd build and
+- Fixed %%build: openSUSE's %%cmake macro already does mkdir+cd build and
   passes the correct source dir implicitly — the spec's own extra
   "-S ." got appended after it and pointed cmake at the build/
   directory itself instead of the project root ("does not appear to
-  contain CMakeLists.txt"). Removed, matching kfritz/KClaude's %build.
+  contain CMakeLists.txt"). Removed, matching kfritz/KClaude's %%build.
 
 * Thu Jul 09 2026 Alec <info@agundur.de> - 0.2.9-1
 - Fixed source unpacking: still used the old tar_scm-era Source0
