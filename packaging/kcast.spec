@@ -1,5 +1,5 @@
 Name:           kcast
-Version:        0.5.0
+Version:        0.5.1
 Release:        1%{?dist}
 URL:            https://github.com/Agundur-KDE/KCast
 Summary:        Cast media to Chromecast from KDE Plasma (pure QML plasmoid)
@@ -72,6 +72,11 @@ node package/contents/ui/tests/test_playlistparser.js
 %{_datadir}/kio/servicemenus/kcast_stream.desktop
 
 %changelog
+* Fri Dec 25 2026 Alec <info@agundur.de> - 0.5.1-1
+- Package the pure-QML plasmoid as architecture-independent noarch RPM
+- Correct translation metadata and the Catalan translation domain
+- Link duplicate icons and run playlist parser tests during package builds
+
 * Mon Oct 12 2026 Alec <info@agundur.de> - 0.5.0-1
 - Handle remote HLS playlists as streams in the media field and URL drops.
 - Extract HLS URLs from copied player parameters and URL-encoded links.
