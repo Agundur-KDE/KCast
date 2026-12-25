@@ -13,7 +13,7 @@ override_dh_auto_configure:
 	  -Wdev --debug-find
 
 override_dh_auto_test:
-	:
+	node package/contents/ui/tests/test_playlistparser.js
 
 override_dh_auto_install:
 	dh_auto_install

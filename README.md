@@ -195,7 +195,7 @@ Prerequisites
 
  - You’re running KDE Plasma 6 on Debian 13 (Trixie) — e.g. on plasma-desktop / plasma-workspace.
 
- - Architecture: packages provided are amd64 (x86-64).
+ - Architecture: KCast is packaged as `all` because the plasmoid is architecture-independent.
  
 ```bash
 sudo apt update

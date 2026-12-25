@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, for example v0.5.0
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -21,11 +26,19 @@ jobs:
 
       - name: Determine version from tag
         id: ver
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
+          TAG="${REQUESTED_TAG:-${GITHUB_REF_NAME}}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Expected an existing version tag; refusing to submit a branch as a release.' >&2
+            exit 1
+          fi
+          COMMIT="$(git rev-parse --verify "refs/tags/${TAG}^{commit}")"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
 
       - name: Install osc
         run: |
@@ -61,7 +74,7 @@ jobs:
         # to this exact tag, same pattern as KFritz/KClaude.
         run: |
           set -euo pipefail
-          cp packaging/kcast.spec obs-pkg/kcast.spec
+          git show "${{ steps.ver.outputs.commit }}:packaging/kcast.spec" > obs-pkg/kcast.spec
           cd obs-pkg
           cat > _service <<SERVICE
           <services>
@@ -96,38 +109,20 @@ jobs:
         # does not trigger OBS to re-run the obs_scm service on its own.
         run: osc api -X POST "/source/home:Agundur/kcast?cmd=runservice"
 
-      - name: Wait for OBS build to settle
-        # `osc results` marks a per-arch line with a trailing "*" when the
-        # published result is dirty — i.e. it's still showing the PREVIOUS
-        # build because the scheduler hasn't picked up the new source rev
-        # yet. That state matched none of the active-build keywords below
-        # (no "scheduled"/"building" etc. shown while it's queued-but-not-
-        # dispatched-yet), so the loop broke immediately, downloaded the
-        # stale binaries, and uploaded them under the new release tag
-        # (v0.4.3: real-world incident, kcast-0.4.2-*.x86_64.rpm shipped
-        # under the v0.4.3 GitHub release). Match on any trailing "*" too,
-        # not just the "finished*" keyword, so a dirty-but-not-yet-building
-        # result keeps the loop waiting.
+      - name: Verify OBS release gate regressions
+        run: python3 -m unittest discover -s tools -p 'test_wait_obs_release.py' -v
+
+      - name: Wait for exact KCast source and package build
+        # All runtime files are architecture independent; fetch only one
+        # Tumbleweed noarch RPM once its source revision and build are verified.
         run: |
           set -euo pipefail
-          cd obs-pkg
-          for i in $(seq 1 60); do
-            out="$(osc results)"
-            echo "$out"
-            if ! grep -qE "broken|blocked|scheduled|building|dispatching|signing|\*" <<<"$out"; then
-              break
-            fi
-            sleep 20
-          done
-          echo "$out"
-          if grep -q '\*' <<<"$out"; then
-            echo "OBS build still dirty after waiting, aborting instead of shipping a stale binary" >&2
-            exit 1
-          fi
-          if grep -qE "failed|broken|unresolvable" <<<"$out"; then
-            echo "OBS build did not succeed, see log above" >&2
-            exit 1
-          fi
+          python3 tools/wait_obs_release.py \
+            --package kcast \
+            --arches x86_64 \
+            --tag "${{ steps.ver.outputs.tag }}" \
+            --commit "${{ steps.ver.outputs.commit }}" \
+            --timeout 1200
 
       - name: Download RPMs
         run: |
@@ -135,8 +130,10 @@ jobs:
           cd obs-pkg
           mkdir -p ../rpms
           osc getbinaries openSUSE_Tumbleweed x86_64 -d ../rpms
-          osc getbinaries openSUSE_Tumbleweed i586 -d ../rpms
           rm -f ../rpms/*.src.rpm ../rpms/_buildenv ../rpms/_statistics ../rpms/rpmlint.log
+          shopt -s nullglob
+          packages=(../rpms/kcast-${{ steps.ver.outputs.version }}-*.noarch.rpm)
+          (( ${#packages[@]} == 1 ))
           ls -la ../rpms
 
       - name: Create or update GitHub Release with RPMs
@@ -146,5 +143,5 @@ jobs:
           set -euo pipefail
           TAG="${{ steps.ver.outputs.tag }}"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TAG" --generate-notes
           gh release upload "$TAG" rpms/*.rpm --repo "$GITHUB_REPOSITORY" --clobber
