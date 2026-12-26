@@ -103,7 +103,7 @@ def prepare_sources(directory, release, archive, data):
     specfile.write_text(update_spec(specfile.read_text(), release, top, archive['url'], requires))
     changes = directory / 'python-PyChromecast.changes'
     date = datetime.datetime.now(datetime.timezone.utc).strftime('%a %b %d %H:%M:%S UTC %Y')
-    changes.write_text(f'-------------------------------------------------------------------\n{date} - Agundur RPM automation\n\n- Update to upstream release {release}; synchronize runtime dependencies.\n- Leap RPM build and catt CLI/API smoke checks passed before submission.\n\n' + changes.read_text())
+    changes.write_text(f'-------------------------------------------------------------------\n{date} - Agundur RPM automation <info@agundur.de>\n\n- Update to upstream release {release}; synchronize runtime dependencies.\n- Leap RPM build and catt CLI/API smoke checks passed before submission.\n\n' + changes.read_text())
     return target
 
 
