@@ -1,5 +1,5 @@
 Name:           lcast
-Version:        0.1.0~alpha4
+Version:        0.1.0~alpha5
 Release:        0
 Summary:        Standalone Linux app for casting media to a Chromecast
 License:        GPL-3.0-or-later
@@ -16,7 +16,9 @@ BuildRequires:  cmake(Qt6Quick) >= 6.5
 BuildRequires:  cmake(Qt6QuickControls2) >= 6.5
 
 Requires:       catt
-Requires:       hicolor-icon-theme
+Requires:       python3
+# All supported repositories provide the hicolor 0.18 theme.
+Requires:       hicolor-icon-theme >= 0.18
 Requires:       qt6-declarative-imports >= 6.5
 Recommends:     qt6-wayland
 
@@ -24,6 +26,10 @@ Recommends:     qt6-wayland
 LCast sends local files, playlists and media links to Chromecast receivers.
 The standalone Qt Quick interface includes a playback queue, device discovery
 and a connection check.
+
+# Generate separate debug packages even when OBS disables automatic generation.
+%undefine _enable_debug_packages
+%debug_package
 
 %prep
 %autosetup
@@ -52,6 +58,13 @@ desktop-file-validate "%{buildroot}%{_datadir}/applications/de.agundur.lcast.des
 %{_datadir}/icons/hicolor/128x128/apps/de.agundur.lcast.png
 
 %changelog
+* Wed Dec 30 2026 Alec <info@agundur.de> - 0.1.0~alpha5-0
+- Improve HLS and CMAF playback using the shared direct CATT API helper.
+- Include the Python runtime dependency.
+
+* Sat Dec 26 2026 Alec <info@agundur.de> - 0.1.0~alpha4-0
+- Generate separate debug symbol packages and require the hicolor theme data.
+
 * Tue Dec 15 2026 Alec <info@agundur.de> - 0.1.0~alpha4-0
 - Find catt installed with pipx when launched from the desktop menu.
 

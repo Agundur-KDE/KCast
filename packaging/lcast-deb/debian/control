@@ -10,7 +10,7 @@ Homepage: https://github.com/Agundur-KDE/KCast/tree/LCast/lcast
 
 Package: lcast
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, hicolor-icon-theme,
+Depends: ${shlibs:Depends}, ${misc:Depends}, hicolor-icon-theme, python3,
  qml6-module-qtqml, qml6-module-qtqml-workerscript, qml6-module-qtquick,
  qml6-module-qtquick-controls, qml6-module-qtquick-dialogs,
  qml6-module-qtquick-layouts

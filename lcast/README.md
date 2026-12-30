@@ -23,7 +23,8 @@ directory when the menu launcher uses a different PATH from your shell.
 Build dependencies are a C++17 compiler, CMake 3.21 or later, and Qt 6.5 or
 later with Qt Network, Qt Quick, Qt Quick Controls and Qt Quick Dialogs.
 The installed app also needs `catt`. URL resolution for sites like
-YouTube uses `yt-dlp` through `catt`.
+YouTube uses `yt-dlp` through `catt`. Direct HLS (`.m3u8`) URLs use
+the same HLS and CMAF support as KCast.
 
 ```sh
 cmake -S lcast -B build/lcast

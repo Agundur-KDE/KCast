@@ -260,7 +260,24 @@ void CastController::startCast(const QString &target, const QString &source)
     // The local HTTP server stays open. Poll receiver status while catt runs.
     m_busy = false;
     m_startTimer.start();
-    process->start(cattExecutable(), {QStringLiteral("-d"), target, QStringLiteral("cast"), QStringLiteral("--"), source});
+    const QUrl url(source);
+    const auto path = url.path();
+    const bool hls = isWebUrl(source)
+        && (path.endsWith(QStringLiteral(".m3u8"), Qt::CaseInsensitive)
+            || path.endsWith(QStringLiteral(".m3u"), Qt::CaseInsensitive));
+    const auto catt = cattExecutable();
+    if (hls) {
+        QFile helper(QStringLiteral(":/cast_hls.py"));
+        const auto python = QStandardPaths::findExecutable(QStringLiteral("python3"));
+        if (!helper.open(QIODevice::ReadOnly) || python.isEmpty() || catt.isEmpty()) {
+            finished(false);
+            return;
+        }
+        process->start(python, {QStringLiteral("-c"), QString::fromUtf8(helper.readAll()),
+                                QStringLiteral("--catt"), catt, QStringLiteral("--"), target, source});
+    } else {
+        process->start(catt, {QStringLiteral("-d"), target, QStringLiteral("cast"), QStringLiteral("--"), source});
+    }
     emit playbackChanged();
     poll();
 }
