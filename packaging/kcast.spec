@@ -1,5 +1,5 @@
 Name:           kcast
-Version:        0.5.1
+Version:        0.5.2
 Release:        1%{?dist}
 URL:            https://github.com/Agundur-KDE/KCast
 Summary:        Cast media to Chromecast from KDE Plasma (pure QML plasmoid)
@@ -12,10 +12,12 @@ BuildRequires:  extra-cmake-modules
 BuildRequires:  fdupes
 BuildRequires:  gettext
 BuildRequires:  nodejs
+BuildRequires:  python3
 BuildRequires:  qt6-base-devel
 BuildRequires:  kf6-ki18n-devel
 
 Requires:       catt
+Requires:       python3
 Requires:       plasma6-workspace
 
 %description
@@ -62,6 +64,7 @@ fi
 
 %check
 node package/contents/ui/tests/test_playlistparser.js
+PYTHONDONTWRITEBYTECODE=1 python3 tests/test_cast_hls.py
 
 %files -f plasma_applet_de.agundur.kcast.lang
 %license LICENSE
@@ -72,6 +75,11 @@ node package/contents/ui/tests/test_playlistparser.js
 %{_datadir}/kio/servicemenus/kcast_stream.desktop
 
 %changelog
+* Wed Dec 30 2026 Alec <info@agundur.de> - 0.5.2-1
+- Improve HLS and CMAF playback using the direct CATT API.
+- Improve playback start, replacement, and error handling.
+- Test HLS media and master playlist handling.
+
 * Fri Dec 25 2026 Alec <info@agundur.de> - 0.5.1-1
 - Package the pure-QML plasmoid as architecture-independent noarch RPM
 - Correct translation metadata and the Catalan translation domain

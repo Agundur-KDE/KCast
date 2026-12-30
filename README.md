@@ -66,7 +66,8 @@ KCast casts video files and YouTube URLs — for the whole **desktop**, there's 
 -  **Local media files**, served to the Chromecast via `catt`'s own
    temporary local HTTP server
 -  **YouTube and thousands of other sites**, plus direct HLS (`.m3u8`)
-   stream URLs — `catt` resolves these via `yt-dlp` under the hood.
+   stream URLs. Website URLs use `yt-dlp` through `catt`; direct HLS manifests
+   use the CATT API with the HLS MIME type.
    Live-tested and confirmed working end to end. If a
    site stops working, update yt-dlp (`pipx inject catt yt-dlp --force`
    for a pipx install, or just update your `catt` package on RPM-based
@@ -79,7 +80,8 @@ Both `master.m3u8` and a variant such as `index-v1-a1.m3u8` are supported,
 including signed URLs with query parameters. The field identifies these as an
 HLS stream. Prefer the master playlist when available, since it describes the
 available quality variants; a variant playlist selects one specific stream.
-Remote HLS URLs are passed directly to `catt`, not parsed as local track queues.
+Remote HLS URLs are sent to the default Cast receiver through the CATT API.
+Fragmented MP4 (CMAF) playlists use the matching HLS segment format.
 If copied player parameters contain a URL-encoded HLS address in `mu=`, KCast
 extracts that address. A fully URL-encoded HLS address is accepted as well.
 The field shows the extracted address when editing finishes or Play is pressed;

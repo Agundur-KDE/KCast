@@ -35,10 +35,15 @@ Item {
     property int volumeStepSmall: 1
     property int currentVolume: 5
     property bool muted: false
-    property string playState: "idle"   // "idle" | "playing" | "paused"
+    property string playState: "idle"   // "idle" | "starting" | "playing" | "paused"
     property real mediaPosition: 0
     property real mediaDuration: 0
     property bool seekPending: false
+    property string hlsError: ""
+    property string activeHlsCommand: ""
+    property bool hlsPlayback: false
+    property string activeMediaUrl: ""
+    readonly property bool sameMedia: activeMediaUrl === Parser.mediaUrlForCasting(mediaUrl.text)
 
     function formatTime(seconds) {
         var s = Math.max(0, Math.round(seconds));
@@ -147,11 +152,30 @@ Item {
         // wrapper's own command line and kills itself), then a short
         // safety delay before the new cast so the receiver has time to
         // actually reset.
+        var castCommand;
+        if (Parser.classifyMediaUrl(url) === "hls") {
+            const helper = decodeURIComponent(String(Qt.resolvedUrl("../code/cast_hls.py")).replace(/^file:\/\//, ""));
+            castCommand = ["python3", helper, "--", defaultDevice, url].map(shellQuote).join(" ");
+        } else {
+            castCommand = "catt " + ["-d", defaultDevice, "cast", normalizeUrlForCasting(url)].map(shellQuote).join(" ");
+        }
         var killAndCast = "catt -d " + shellQuote(defaultDevice) + " stop 2>/dev/null; pkill -f "
-            + shellQuote("^catt -d " + defaultDevice + " cast") + " 2>/dev/null; sleep 1; catt "
-            + ["-d", defaultDevice, "cast", normalizeUrlForCasting(url)].map(shellQuote).join(" ");
-        cattSource.connectSource(killAndCast);
-        playState = "playing";
+            + shellQuote("^catt -d " + defaultDevice + " cast") + " 2>/dev/null; sleep 1; " + castCommand;
+        hlsError = "";
+        activeHlsCommand = "";
+        activeMediaUrl = url;
+        const kind = Parser.classifyMediaUrl(url);
+        console.info("[KCast] Cast requested:", kind, "on", defaultDevice);
+        hlsPlayback = kind === "hls";
+        if (hlsPlayback) {
+            playState = "starting";
+            activeHlsCommand = "sh -c " + shellQuote(killAndCast);
+            console.info("[KCast] Starting HLS playback on", defaultDevice);
+            hlsSource.connectSource(activeHlsCommand);
+        } else {
+            cattSource.connectSource(killAndCast);
+            playState = "playing";
+        }
         mediaPosition = 0;
         mediaDuration = 0;
     }
@@ -257,7 +281,32 @@ Item {
         id: cattSource
 
         engine: "executable"
-        onNewData: (sourceName, data) => disconnectSource(sourceName)
+        onNewData: (sourceName, data) => {
+            disconnectSource(sourceName);
+            if ((data["exit code"] || 0) !== 0)
+                console.warn("[KCast] CATT command failed with exit code", data["exit code"]);
+        }
+    }
+
+    Plasma5Support.DataSource {
+        id: hlsSource
+
+        engine: "executable"
+        onNewData: (sourceName, data) => {
+            disconnectSource(sourceName);
+            if (sourceName !== activeHlsCommand) return;
+            activeHlsCommand = "";
+            console.info("[KCast] HLS process finished with exit code", data["exit code"]);
+            if (data["exit code"] !== 0) {
+                console.warn("[KCast] HLS playback failed with exit code", data["exit code"]);
+                hlsError = i18n("HLS playback failed. Check the stream URL and receiver.");
+                playState = "idle";
+                mediaPosition = 0;
+                mediaDuration = 0;
+            } else {
+                playState = "playing";
+            }
+        }
     }
 
     // Polls playback position/duration for the seek bar. `catt info -j`
@@ -267,7 +316,7 @@ Item {
     // the handle back mid-drag.
     Timer {
         interval: 1000
-        running: playState !== "idle"
+        running: playState === "playing" || playState === "paused"
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -286,13 +335,14 @@ Item {
             // after seekPending flips true, carrying the pre-seek position
             // — applying it would yank the handle back before seekSource's
             // completion snaps it forward again. Drop it, next poll is fine.
-            if (seekPending) return;
+            if (seekPending || playState === "starting" || playState === "idle") return;
             try {
                 var info = JSON.parse(data["stdout"] || "{}");
                 mediaPosition = info.current_time || 0;
                 mediaDuration = info.duration || 0;
                 if (info.player_state === "PAUSED") playState = "paused";
                 else if (info.player_state === "PLAYING" || info.player_state === "BUFFERING") playState = "playing";
+                else if (hlsPlayback && (info.player_state === "IDLE" || info.player_state === "UNKNOWN")) playState = "idle";
             } catch (e) {}
         }
     }
@@ -639,6 +689,10 @@ Item {
                 clearButtonShown: true
                 placeholderText: i18n("Video/audio URL, HLS stream (.m3u8) or local file")
                 onEditingFinished: text = Parser.mediaUrlForCasting(text)
+                onTextEdited: {
+                    playlistIndex = -1;
+                    hlsError = "";
+                }
 
                 MouseArea {
                     anchors.fill: parent
@@ -710,6 +764,14 @@ Item {
             wrapMode: Text.WordWrap
         }
 
+        PlasmaComponents.Label {
+            Layout.fillWidth: true
+            visible: hlsError.length > 0
+            text: hlsError
+            color: Kirigami.Theme.negativeTextColor
+            wrapMode: Text.WordWrap
+        }
+
         RowLayout {
             id: seekControls
 
@@ -774,16 +836,16 @@ Item {
             // checkable+checked gives it a sunken/pressed look while
             // playing, so the state itself is visible, not just the icon.
             PlasmaComponents.Button {
-                text: playState === "playing" ? i18n("Pause") : i18n("Play")
-                icon.name: playState === "playing" ? "media-playback-pause" : "media-playback-start"
-                enabled: playState === "idle" ? canPlay : controlsEnabled
+                text: playState === "starting" ? i18n("Starting…") : playState === "playing" && sameMedia ? i18n("Pause") : i18n("Play")
+                icon.name: playState === "playing" && sameMedia ? "media-playback-pause" : "media-playback-start"
+                enabled: playState !== "starting" && canPlay
                 checkable: true
-                checked: playState === "playing"
+                checked: playState === "playing" && sameMedia
                 onClicked: {
-                    if (playState === "playing") {
+                    if (playState === "playing" && sameMedia) {
                         catt(["-d", defaultDevice, "pause"]);
                         playState = "paused";
-                    } else if (playState === "paused") {
+                    } else if (playState === "paused" && sameMedia) {
                         catt(["-d", defaultDevice, "play"]);
                         playState = "playing";
                     } else if (playlistIndex >= 0) {
@@ -817,6 +879,8 @@ Item {
                 enabled: controlsEnabled && playState !== "idle"
                 onClicked: {
                     catt(["-d", defaultDevice, "stop"]);
+                    activeHlsCommand = "";
+                    hlsError = "";
                     playState = "idle";
                     mediaPosition = 0;
                     mediaDuration = 0;
