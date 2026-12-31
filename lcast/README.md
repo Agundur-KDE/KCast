@@ -18,6 +18,20 @@ pipx install catt
 Open LCast from the application menu. LCast also checks the pipx bin
 directory when the menu launcher uses a different PATH from your shell.
 
+## CastLink browser integration (development)
+
+Register the native messaging host for your unpacked extension ID from
+`chrome://extensions`:
+
+```sh
+lcast-native-host --register chromium EXTENSION_ID
+```
+
+Use `chrome` for Google Chrome. The host starts LCast when needed or forwards
+the selected HTTP(S) stream to the running application using a local socket.
+Choose LCast in CastLink and click the handoff button. The media link is filled
+in LCast; add it to the queue and select a receiver to play it.
+
 ## Run from the checkout
 
 Build dependencies are a C++17 compiler, CMake 3.21 or later, and Qt 6.5 or

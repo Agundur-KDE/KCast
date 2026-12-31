@@ -3,7 +3,7 @@ Section: video
 Priority: optional
 Maintainer: Agundur <info@agundur.de>
 Build-Depends: debhelper-compat (= 13), cmake (>= 3.21), ninja-build,
- qt6-base-dev (>= 6.5), qt6-declarative-dev (>= 6.5)
+ qt6-base-dev (>= 6.5), qt6-declarative-dev (>= 6.5), python3
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/Agundur-KDE/KCast/tree/LCast/lcast

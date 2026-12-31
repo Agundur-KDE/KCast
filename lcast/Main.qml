@@ -33,6 +33,16 @@ ApplicationWindow {
     palette.highlight: accent
     palette.highlightedText: "white"
 
+    function acceptBrowserStream(url) {
+        address.text = url
+        inputError = ""
+        showNormal()
+        raise()
+        requestActivate()
+        address.forceActiveFocus()
+        return address.text === url
+    }
+
     function enqueue(sources) {
         const previousCount = queue.count
         for (const raw of sources) {

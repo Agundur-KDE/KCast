@@ -11,6 +11,7 @@ BuildRequires:  gcc-c++
 BuildRequires:  make
 BuildRequires:  desktop-file-utils
 BuildRequires:  hicolor-icon-theme
+BuildRequires:  python3
 BuildRequires:  cmake(Qt6Network) >= 6.5
 BuildRequires:  cmake(Qt6Quick) >= 6.5
 BuildRequires:  cmake(Qt6QuickControls2) >= 6.5
@@ -49,11 +50,13 @@ DESTDIR="%{buildroot}" cmake --install build
 
 %check
 desktop-file-validate "%{buildroot}%{_datadir}/applications/de.agundur.lcast.desktop"
+ctest --test-dir build --output-on-failure
 
 %files
 %license LICENSE
 %doc lcast/README.md
 %{_bindir}/lcast
+%{_bindir}/lcast-native-host
 %{_datadir}/applications/de.agundur.lcast.desktop
 %{_datadir}/icons/hicolor/128x128/apps/de.agundur.lcast.png
 

@@ -1,4 +1,5 @@
 #include "castcontroller.h"
+#include "castlinkserver.h"
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -20,5 +21,6 @@ int main(int argc, char **argv)
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+    CastLinkServer castLink(engine.rootObjects().constFirst());
     return app.exec();
 }
