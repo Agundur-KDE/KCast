@@ -20,6 +20,21 @@ import "playlistparser.js" as Parser
 Item {
     id: fullRep
 
+    property var browserRequest: null
+    property bool browserReady: false
+    signal browserRequestAccepted(string requestId)
+
+    function acceptBrowserRequest() {
+        if (!browserReady || !browserRequest) return;
+        const request = browserRequest;
+        playlist = [];
+        playlistIndex = -1;
+        mediaUrl.text = request.url;
+        browserRequestAccepted(request.id);
+    }
+
+    onBrowserRequestChanged: acceptBrowserRequest()
+
     // `Plasmoid.configuration` is a KConfigPropertyMap (QQmlPropertyMap
     // subclass) — it has no per-key NOTIFY signal like
     // `DefaultDeviceChanged`, only a generic `valueChanged(key, value)`.
@@ -255,6 +270,8 @@ Item {
         if (!defaultDevice || defaultDevice.length === 0 || defaultDevice === "-")
             startScan();
 
+        browserReady = true;
+        acceptBrowserRequest();
     }
 
 

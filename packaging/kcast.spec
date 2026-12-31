@@ -65,6 +65,7 @@ fi
 %check
 node package/contents/ui/tests/test_playlistparser.js
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_cast_hls.py
+PYTHONDONTWRITEBYTECODE=1 python3 tests/test_castlink_host.py
 
 %files -f plasma_applet_de.agundur.kcast.lang
 %license LICENSE

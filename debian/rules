@@ -15,6 +15,7 @@ override_dh_auto_configure:
 override_dh_auto_test:
 	node package/contents/ui/tests/test_playlistparser.js
 	PYTHONDONTWRITEBYTECODE=1 python3 tests/test_cast_hls.py
+	PYTHONDONTWRITEBYTECODE=1 python3 tests/test_castlink_host.py
 
 override_dh_auto_install:
 	dh_auto_install

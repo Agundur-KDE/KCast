@@ -24,9 +24,53 @@ PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
     toolTipMainText: Plasmoid.title
 
+    property var browserRequest: null
+    readonly property string browserHostCommand: "python3 '" + decodeURIComponent(String(Qt.resolvedUrl("../code/castlink_host.py")).replace(/^file:\/\//, "")).replace(/'/g, "'\\''") + "'"
+    // Avoid starting Python on every timer tick when no browser request exists.
+    readonly property string browserPollCommand: "sh -c 'for request in \"$XDG_RUNTIME_DIR\"/kcast-castlink/*.request; do [ -f \"$request\" ] && exec \"$@\"; done; exit 0' _ " + browserHostCommand + " --take"
+
+    Plasma5Support.DataSource {
+        id: browserHandoffSource
+        engine: "executable"
+        onNewData: (sourceName, data) => {
+            disconnectSource(sourceName);
+            const output = (data["stdout"] || "").trim();
+            if (!output) return;
+            try {
+                const request = JSON.parse(output);
+                if (!/^[a-f0-9]{32}$/.test(request.id) || typeof request.url !== "string") return;
+                root.browserRequest = request;
+                root.expanded = true;
+            } catch (error) {
+                console.warn("[KCast] Invalid browser handoff");
+            }
+        }
+    }
+
+    Plasma5Support.DataSource {
+        id: browserAcceptSource
+        engine: "executable"
+        onNewData: (sourceName, data) => disconnectSource(sourceName)
+    }
+
+    Timer {
+        interval: 800
+        running: true
+        repeat: true
+        onTriggered: {
+            if (!root.browserRequest && !browserHandoffSource.connectedSources.length)
+                browserHandoffSource.connectSource(root.browserPollCommand);
+        }
+    }
+
     // Darstellungen binden das zentrale Modell
     fullRepresentation: FullRepresentation {
         id: full
+        browserRequest: root.browserRequest
+        onBrowserRequestAccepted: requestId => {
+            browserAcceptSource.connectSource(root.browserHostCommand + " --accept " + requestId);
+            root.browserRequest = null;
+        }
     }
 
     compactRepresentation: MouseArea {

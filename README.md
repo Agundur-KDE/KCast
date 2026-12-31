@@ -86,6 +86,22 @@ If copied player parameters contain a URL-encoded HLS address in `mu=`, KCast
 extracts that address. A fully URL-encoded HLS address is accepted as well.
 The field shows the extracted address when editing finishes or Play is pressed;
 direct signed HLS URLs retain their query parameters and percent escapes.
+
+### CastLink browser integration (development)
+
+CastLink can hand an inspected HLS stream directly to KCast through Chrome
+Native Messaging. With the development applet installed, allow the unpacked
+extension ID displayed at `chrome://extensions`:
+
+```bash
+/usr/share/plasma/plasmoids/de.agundur.kcast/contents/code/castlink_host.py --register chromium EXTENSION_ID
+```
+
+Use `chrome` instead of `chromium` for Google Chrome, or the corresponding
+path under `~/.local/share/plasma/plasmoids/` for a user-installed applet.
+Keep the KCast widget active. In CastLink, select an HLS stream and KCast,
+then click the handoff button. KCast opens its controls and fills in the media
+URL. Choose a receiver and start playback in KCast.
 Temporary stream URLs may expire and may require the source site's access context.
 
 A literal `blob:https://…` address only refers to an object inside its originating
